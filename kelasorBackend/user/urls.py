@@ -1,9 +1,10 @@
 from django.urls import path
-from user.views import UserListView, CreateNormalUserView, UserProfileView, SendOTPView, VerifyOTPView, CreateSupportUserView, PasswordLoginView, SetPasswordView
+from user.views import UserListView, LoginVeiw,CreateUserAccountView, UserProfileView, SendOTPView, VerifyOTPView, CreateSupportUserView, PasswordLoginView, SetPasswordView
 
 urlpatterns = [
     path('user-list/', UserListView.as_view(), name='user-list'),
-    path('create-user/', CreateNormalUserView.as_view(), name='create-user'),
+    path('create-user/', CreateUserAccountView.as_view(), name='create-user'),
+    path("login/user/", LoginVeiw.as_view(), name="login-user"),
     path('admin-user/', CreateSupportUserView.as_view(), name='admin-user'),
     path('edit-profile/<int:pk>/', UserProfileView.as_view(), name='edit-profile'),
     path('send-otp/', SendOTPView.as_view(), name='send-otp'),

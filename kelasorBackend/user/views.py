@@ -1,9 +1,10 @@
 
 from rest_framework.response import Response
 from rest_framework.views import APIView 
-from rest_framework.generics import ListAPIView, CreateAPIView, RetrieveUpdateDestroyAPIView
+from rest_framework.generics import ListAPIView, CreateAPIView, RetrieveUpdateDestroyAPIView, LoginSerializer
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from user.models import User, OTP
+from rest_framework_simplejwt.tokens import RefreshToken
 from user.serializers import UserSerializer, UserProfileSerializer, UserListSerializer, SendOTPSerializer, VerifyOTPSerializer, LoginSerializer, SetPasswordSerializer
 from django.contrib.auth import authenticate
 from user.permissions import IsSuperUser, IsSupportUser
@@ -15,10 +16,11 @@ from datetime import timedelta
 from rest_framework_simplejwt.tokens import RefreshToken
 from kavenegar import *
 from django.contrib.auth.models import Group
+from django.db import transaction
 from sms_ir import *
 import http.client
-
-
+from .throttles import UserAccountSignUpThrottle
+from .CustomException import PhoneNumberAlreadyExists, InternationalCodeAlreadyExists
 
 
 # Create your views here.
@@ -50,15 +52,62 @@ class CreateSupportUserView(CreateAPIView):
         user.is_staff = True
         user.save()
 
-class CreateNormalUserView(CreateAPIView):
-    permission_classes = [IsSupportUser | IsSuperUser]
-    queryset = User.objects.all()
-    serializer_class = UserSerializer
+# class CreateNormalUserView(CreateAPIView):
+#     permission_classes = [IsSupportUser | IsSuperUser]
+#     queryset = User.objects.all()
+#     serializer_class = UserSerializer
+
+
+class CreateUserAccountView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [UserAccountSignUpThrottle]
+    @transaction.atomic
+    def post(self, request):
+        serializer = UserSerializer(data=request.data)
+        if serializer.is_valid():
+            user = serializer.save()
+
+            refresh = RefreshToken.for_user(user)
+
+
+            return Response({
+                "detail":"User Account Created Successfully",
+                "access":str(refresh.access_token),
+                "refresh":str(refresh)
+            }, status=status.HTTP_201_CREATED)
+        
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+            
+
+
+class LoginVeiw(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [UserAccountSignUpThrottle]
+
+
+    def post(self, request):
+        serializer = LoginSerializer(data=request.data)
+        if serializer.is_valid():
+            return Response(serializer.validated_data, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_401_UNAUTHORIZED)
+    
+
+
+
+
+
+
+
 
 class UserProfileView(RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAuthenticated]
     queryset = User.objects.all()
     serializer_class = UserProfileSerializer
+
+
+
+
 
 class SendOTPView(APIView):
     def post(self, request):
@@ -152,3 +201,6 @@ class SetPasswordView(APIView):
         serializer.save(user=request.user)
 
         return Response({"detail": "Password set successfully."}, status=200)
+
+
+
